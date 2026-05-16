@@ -1,0 +1,17 @@
+master:
+  replicaCount: 1
+  image:
+    repository: coffeegrid-master
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    httpPort: 8000
+    tcpPort: 6000
+
+worker:
+  replicaCount: 3
+  image:
+    repository: coffeegrid-worker
+    tag: "latest"
+    pullPolicy: IfNotPresent

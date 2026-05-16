@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="CoffeeGridApp">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoffeeGrid — Distributed Order System</title>
+    <link rel="stylesheet" href="https://ajax.googleapis.com/ajax/libs/angular_material/1.2.5/angular-material.min.css">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="static/style.css">
+</head>
+
+<body ng-controller="MainController" ng-cloak>
+    <md-toolbar color="primary">
+        <div class="md-toolbar-tools">
+            <md-icon style="margin-right: 10px; font-size: 28px;">local_cafe</md-icon>
+            <h2><span>CoffeeGrid</span> &nbsp;<small style="font-weight:300;opacity:0.8">Distributed Order System</small></h2>
+            <span flex></span>
+            <span ng-if="isLoggedIn">Welcome, {{username}}</span>
+            <md-button class="md-icon-button" aria-label="Logout" ng-if="isLoggedIn" ng-click="logout()">
+                <md-icon>logout</md-icon>
+            </md-button>
+        </div>
+    </md-toolbar>
+
+    <md-content flex layout="column" layout-align="start center" class="main-content">
+
+        <div class="dashboard-container" layout="column" layout-align="start stretch">
+
+            <div layout="row" flex style="margin-bottom: 24px;">
+
+                <md-card flex="30" style="margin-right: 12px; margin-bottom: 0;">
+                    <md-card-content>
+                        <h3>Barista Nodes</h3>
+                        <p>Active Baristas:
+                            <span style="font-weight: 800;"
+                                ng-style="{'color': connectedNodes.length > 0 ? '#00704a' : '#f44336'}">
+                                {{connectedNodes.length}}
+                            </span>
+                        </p>
+                        <div layout="row" layout-wrap style="margin-top: 16px;">
+                            <div class="node-badge" ng-repeat="node in connectedNodes">
+                                <md-icon style="color:white;font-size:18px;margin-right:4px;height:18px;width:18px;min-height:18px;min-width:18px;">person</md-icon>
+                                <span>{{node}}</span>
+                            </div>
+                            <p ng-if="connectedNodes.length === 0" style="color:#666;font-size:0.9em;font-style:italic;">
+                                Waiting for baristas to connect...
+                            </p>
+                        </div>
+                    </md-card-content>
+                </md-card>
+
+                <md-card flex="70" style="margin-left: 12px; margin-bottom: 0;">
+                    <md-card-content>
+                        <div layout="row" layout-align="space-between center">
+                            <h3 style="margin:0;border:none;">Distributed System Logs</h3>
+                        </div>
+                        <div class="log-console" id="logConsole">
+                            <div ng-repeat="log in logs track by $index" class="log-entry">
+                                <span class="log-time">[{{log.time}}]</span>
+                                <span class="log-source">[{{log.source}}]</span>
+                                <span class="log-msg">{{log.message}}</span>
+                            </div>
+                            <div ng-if="logs.length === 0" style="color:#666;font-style:italic;padding:10px;">
+                                No system logs yet...
+                            </div>
+                        </div>
+                    </md-card-content>
+                </md-card>
+
+            </div>
+
+            <md-card>
+                <md-card-content>
+                    <h3>Place a New Order</h3>
+                    <div class="order-form-row">
+                        <md-input-container>
+                            <label>Customer Name</label>
+                            <input ng-model="newOrder.name" placeholder="e.g. Alex">
+                        </md-input-container>
+
+                        <md-input-container>
+                            <label>Drink</label>
+                            <md-select ng-model="newOrder.drink">
+                                <md-option ng-repeat="d in drinks" ng-value="d">{{d}}</md-option>
+                            </md-select>
+                        </md-input-container>
+
+                        <md-input-container>
+                            <label>Size</label>
+                            <md-select ng-model="newOrder.size">
+                                <md-option value="small">Small</md-option>
+                                <md-option value="medium">Medium</md-option>
+                                <md-option value="large">Large</md-option>
+                            </md-select>
+                        </md-input-container>
+
+                        <md-button class="md-raised md-primary" ng-click="placeOrder()" ng-disabled="placing || !newOrder.name">
+                            <md-icon style="margin-right:6px;">add_shopping_cart</md-icon>
+                            {{placing ? 'Placing...' : 'Order'}}
+                        </md-button>
+                    </div>
+                </md-card-content>
+            </md-card>
+
+            <md-card>
+                <md-card-content>
+                    <div layout="row" layout-align="space-between center">
+                        <h3 style="margin:0;border:none;">Order Board</h3>
+                        <md-button class="md-icon-button md-primary" ng-click="refreshOrders()" aria-label="Refresh">
+                            <md-icon>refresh</md-icon>
+                        </md-button>
+                    </div>
+
+                    <div class="order-board" style="margin-top: 16px;">
+
+                        <!-- Queued column -->
+                        <div>
+                            <div class="col-header queued"> Queued ({{queuedOrders().length}})</div>
+                            <div ng-repeat="o in queuedOrders()" class="order-card queued">
+                                <div class="order-name">{{o.name}}</div>
+                                <div class="order-drink">{{o.size | uppercase}} {{o.drink}}</div>
+                                <div class="order-meta">#{{o.order_id}} · {{o.created_at}}</div>
+                            </div>
+                            <div ng-if="queuedOrders().length === 0" style="color:#aaa;font-style:italic;font-size:0.9em;">
+                                No orders queued
+                            </div>
+                        </div>
+
+                        <!-- Preparing column -->
+                        <div>
+                            <div class="col-header preparing">☕ Preparing ({{preparingOrders().length}})</div>
+                            <div ng-repeat="o in preparingOrders()" class="order-card preparing">
+                                <div class="order-name">{{o.name}}</div>
+                                <div class="order-drink">{{o.size | uppercase}} {{o.drink}}</div>
+                                <div class="order-meta">#{{o.order_id}} · {{o.created_at}}</div>
+                                <div class="order-worker">
+                                    <md-icon style="font-size:13px;vertical-align:middle;">person</md-icon>
+                                    {{o.worker_id}}
+                                </div>
+                            </div>
+                            <div ng-if="preparingOrders().length === 0" style="color:#aaa;font-style:italic;font-size:0.9em;">
+                                No orders in progress
+                            </div>
+                        </div>
+
+                        <!-- Done column -->
+                        <div>
+                            <div class="col-header done">✓ Ready ({{doneOrders().length}})</div>
+			    <div ng-repeat="o in doneOrders()">
+                                <div class="order-name">{{o.name}}</div>
+                                <div class="order-drink">{{o.size | uppercase}} {{o.drink}}</div>
+                                <div class="order-meta">#{{o.order_id}} · done at {{o.finished_at}}</div>
+                                <div class="order-worker">
+                                    <md-icon style="font-size:13px;vertical-align:middle;">person</md-icon>
+                                    {{o.worker_id}}
+                                </div>
+                            </div>
+                            <div ng-if="doneOrders().length === 0" style="color:#aaa;font-style:italic;font-size:0.9em;">
+                                No orders done yet
+                            </div>
+                        </div>
+
+                    </div>
+                </md-card-content>
+            </md-card>
+
+        </div>
+    </md-content>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-animate.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-aria.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular-messages.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/angular_material/1.2.5/angular-material.min.js"></script>
+    <script src="static/app.js"></script>
+</body>
+</html>
